@@ -1,0 +1,6 @@
+# dsh-capybara-pet: a browser-only companion for the DSH Web GUI.
+# The Host half is intentionally empty; the Client half owns the artwork,
+# floating overlay, sidebar entry, and main panel.
+- insert:
+    - id: dsh-capybara-pet
+      name: dsh-capybara-pet

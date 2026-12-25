@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dfb286"/>
+      <stop offset="1" stop-color="#c99264"/>
+    </linearGradient>
+    <linearGradient id="muzzle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a47350"/>
+      <stop offset="1" stop-color="#85583b"/>
+    </linearGradient>
+    <radialGradient id="yuzu" cx="36%" cy="30%" r="82%">
+      <stop offset="0" stop-color="#ffdc6e"/>
+      <stop offset="0.65" stop-color="#f8b23f"/>
+      <stop offset="1" stop-color="#e89427"/>
+    </radialGradient>
+  </defs>
+  <g stroke="#2b1b14" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- small rounded ears behind the head -->
+    <ellipse cx="55" cy="88" rx="17" ry="19" transform="rotate(-22 55 88)" fill="#ae7850"/>
+    <ellipse cx="185" cy="88" rx="17" ry="19" transform="rotate(22 185 88)" fill="#ae7850"/>
+    <ellipse cx="55" cy="89" rx="8" ry="10" transform="rotate(-22 55 89)" fill="#db9c85" stroke="none"/>
+    <ellipse cx="185" cy="89" rx="8" ry="10" transform="rotate(22 185 89)" fill="#db9c85" stroke="none"/>
+    <!-- plump square-ish body with short feet -->
+    <path d="M62 148C50 166 46 192 52 210C72 218 96 218 120 218C144 218 168 218 188 210C194 192 190 166 178 148Z" fill="url(#fur)"/>
+    <path d="M70 208C66 216 70 222 80 222C90 222 94 216 92 210" fill="#b67e52"/>
+    <path d="M148 210C146 216 150 222 160 222C170 222 174 216 170 208" fill="#b67e52"/>
+    <!-- big rounded rectangular capybara head, wide flat crown -->
+    <path d="M48 100C48 76 62 62 86 60C102 58 138 58 154 60C178 62 192 76 192 100C192 106 192 112 190 120C186 146 164 162 120 162C76 162 54 146 50 120C48 112 48 106 48 100Z" fill="url(#fur)"/>
+    <!-- calm slanted eyes -->
+    <path d="M72 102Q80 97 88 101" fill="none" stroke-width="4.5"/>
+    <path d="M152 101Q160 97 168 102" fill="none" stroke-width="4.5"/>
+    <!-- rosy cheeks -->
+    <ellipse cx="73" cy="124" rx="11" ry="6" fill="#ef8a78" opacity=".72" stroke="none"/>
+    <ellipse cx="167" cy="124" rx="11" ry="6" fill="#ef8a78" opacity=".72" stroke="none"/>
+    <!-- clean rounded-trapezoid muzzle with a crisp, balanced Y philtrum -->
+    <path d="M106 104.5C110 102.5 130 102.5 134 104.5C140 106.5 142.5 112 141 120.5C139.5 129.5 133 136.5 120 136.5C107 136.5 100.5 129.5 99 120.5C97.5 112 100 106.5 106 104.5Z" fill="url(#muzzle)" stroke-width="2.8"/>
+    <path d="M120 110.5V122.5M120 122.5Q116 127.5 112.5 129M120 122.5Q124 127.5 127.5 129" fill="none" stroke="#25170f" stroke-width="3" stroke-linecap="round"/>
+    <!-- tiny citrus on the flat crown -->
+    <circle cx="120" cy="47" r="17" fill="url(#yuzu)" stroke-width="3.6"/>
+    <path d="M120 30C125 24 132 23 137 26" fill="none" stroke-width="3"/>
+    <path d="M124 29C133 18 147 18 152 24C145 32 133 34 124 29Z" fill="#6d9b55" stroke-width="2.5"/>
+    <path d="M111 39A12 12 0 0 1 120 33" fill="none" stroke="#ffe8a6" stroke-width="2.2"/>
+  </g>
+</svg>
