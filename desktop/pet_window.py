@@ -155,13 +155,13 @@ MIN_WALK_SECONDS = 1.0
 MAX_WALK_SECONDS = 12.0
 
 # Pet size choices: medium is the original 160px sprite in a 196px window.
-SIZE_OPTIONS = ("small", "medium", "large")
-SIZE_SCALES = {"small": 0.5, "medium": 1.0, "large": 1.5}
+SIZE_OPTIONS = ("small", "medium", "large", "xlarge")
+SIZE_SCALES = {"small": 0.5, "medium": 1.0, "large": 1.5, "xlarge": 2.0}
 DEFAULT_SIZE = "medium"
 
 
 def sanitize_size(value, fallback=DEFAULT_SIZE):
-    """Accept small/medium/large only; anything else keeps the fallback."""
+    """Accept small/medium/large/xlarge only; anything else keeps the fallback."""
     return value if value in SIZE_SCALES else fallback
 
 
@@ -169,8 +169,8 @@ def pet_geometry(size=DEFAULT_SIZE):
     """Return (window_size, pet_pixels, sprite_left, sprite_top, bottom_margin).
 
     Medium reproduces the original geometry exactly (196 / 160 at 18,34).
-    Small draws the sprite at 0.5x and large at 1.5x, always bottom-centred so
-    resizing keeps the pet's feet planted on the same spot.
+    Small draws the sprite at 0.5x, large at 1.5x and xlarge at 2.0x, always
+    bottom-centred so resizing keeps the pet's feet planted on the same spot.
     """
     scale = SIZE_SCALES.get(size, 1.0)
     pet = max(1, int(round(PET_SIZE * scale)))
@@ -1042,7 +1042,7 @@ def main():
         areas = [(0, 0, 1920, 1050), (1920, -413, 3000, 1507)]
         impossible = [(900, -300), (900, 1400), (-500, -500), (5000, -2000),
                       (5000, 5000), (1800, 1000), (2000, -500)]
-        for size in (196, 294):
+        for size in (196, 294, 392):
             for px, py in impossible:
                 cx, cy = clamp_position(px, py, size, size, areas)
                 assert any(left <= cx and top <= cy and cx + size <= right and cy + size <= bottom
@@ -1093,22 +1093,27 @@ def main():
             tx, ty, dist = pick_target(anchor, r30, rng)
             assert r30[0] - 1 <= tx <= r30[2] + 1 and r30[1] - 1 <= ty <= r30[3] + 1
             assert MIN_HOP - 1.5 <= dist <= MAX_HOP + 1.5
-        # --- Pet size (small 0.5x / medium 1.0x / large 1.5x) --------------------
-        assert SIZE_SCALES == {"small": 0.5, "medium": 1.0, "large": 1.5}
+        # --- Pet size (small 0.5x / medium 1.0x / large 1.5x / xlarge 2.0x) ------
+        assert SIZE_OPTIONS == ("small", "medium", "large", "xlarge")
+        assert SIZE_SCALES == {"small": 0.5, "medium": 1.0, "large": 1.5, "xlarge": 2.0}
         assert DEFAULT_SIZE == "medium"
         assert sanitize_size(None) == "medium"
-        assert sanitize_size("large") == "large" and sanitize_size("tiny") == "medium"
+        assert sanitize_size("large") == "large" and sanitize_size("xlarge") == "xlarge" and sanitize_size("tiny") == "medium"
         assert pet_geometry("medium") == (196, 160, 18, 34, 2), pet_geometry("medium")
         assert pet_geometry("small") == (196, 80, 58, 115, 1), pet_geometry("small")
         assert pet_geometry("large") == (294, 240, 27, 51, 3), pet_geometry("large")
-        # Sprite pixels are exactly 0.5x / 1.0x / 1.5x; medium stays pixel-identical to the original.
+        assert pet_geometry("xlarge") == (392, 320, 36, 68, 4), pet_geometry("xlarge")
+        # Sprite pixels are exactly 0.5x / 1.0x / 1.5x / 2.0x; medium stays pixel-identical to the original.
         w_m, p_m, l_m, t_m, b_m = pet_geometry("medium")
         w_s, p_s, l_s, t_s, b_s = pet_geometry("small")
         w_l, p_l, l_l, t_l, b_l = pet_geometry("large")
-        assert p_s == p_m * 0.5 and p_l == p_m * 1.5
+        w_x, p_x, l_x, t_x, b_x = pet_geometry("xlarge")
+        assert p_s == p_m * 0.5 and p_l == p_m * 1.5 and p_x == p_m * 2.0
         # Bottom-centre stays centred horizontally and close to the bottom edge.
         assert abs((l_s + p_s / 2) - w_s / 2) <= 0.5 and abs((l_l + p_l / 2) - w_l / 2) <= 0.5
+        assert abs((l_x + p_x / 2) - w_x / 2) <= 0.5
         assert abs((t_m + p_m + b_m) - w_m) == 0
+        assert abs((t_x + p_x + b_x) - w_x) == 0
         print("desktop pet artwork OK")
         return 0
     if len(sys.argv) < 3:

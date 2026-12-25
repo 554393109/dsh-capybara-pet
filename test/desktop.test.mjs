@@ -100,10 +100,10 @@ test('desktop roaming preferences support speed, interval and range controls', (
   assert.match(client, /desktop\.send\(\{ cmd: 'config', motion: snapshot\.motion, size: snapshot\.size \}\)/, 'saved roaming and size settings pushed on connect')
 })
 
-test('desktop companion implements three display sizes with bottom-centre anchored resizing', () => {
+test('desktop companion implements four display sizes with bottom-centre anchored resizing', () => {
   const source = readFileSync(script, 'utf8')
-  assert.match(source, /SIZE_OPTIONS = \("small", "medium", "large"\)/)
-  assert.match(source, /SIZE_SCALES = \{"small": 0\.5, "medium": 1\.0, "large": 1\.5\}/)
+  assert.match(source, /SIZE_OPTIONS = \("small", "medium", "large", "xlarge"\)/)
+  assert.match(source, /SIZE_SCALES = \{"small": 0\.5, "medium": 1\.0, "large": 1\.5, "xlarge": 2\.0\}/)
   assert.match(source, /DEFAULT_SIZE = "medium"/)
   assert.match(source, /def sanitize_size\(value, fallback=DEFAULT_SIZE\)/)
   assert.match(source, /def pet_geometry\(size=DEFAULT_SIZE\)/)

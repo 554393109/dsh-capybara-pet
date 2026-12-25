@@ -87,8 +87,9 @@ const DICTS = {
     'settings.size.small': '小',
     'settings.size.medium': '中',
     'settings.size.large': '大',
+    'settings.size.xlarge': '加大',
     'settings.sizeValue': '{size} · {scale}×',
-    'settings.sizeHint': '拖动滑块调整桌宠在桌面上的显示大小：小 0.5×、中 1×、大 1.5×，修改立即生效并记住。',
+    'settings.sizeHint': '拖动滑块调整桌宠在桌面上的显示大小：小 0.5×、中 1×、大 1.5×、加大 2×，修改立即生效并记住。',
     'settings.speedLabel': '移动速度',
     'settings.speed.slow': '慢',
     'settings.speed.medium': '中',
@@ -194,8 +195,9 @@ const DICTS = {
     'settings.size.small': 'Small',
     'settings.size.medium': 'Medium',
     'settings.size.large': 'Large',
+    'settings.size.xlarge': 'Extra large',
     'settings.sizeValue': '{size} · {scale}×',
-    'settings.sizeHint': 'Drag the slider to resize the desktop pet: Small 0.5×, Medium 1×, Large 1.5×. Changes apply instantly and are remembered.',
+    'settings.sizeHint': 'Drag the slider to resize the desktop pet: Small 0.5×, Medium 1×, Large 1.5×, Extra large 2×. Changes apply instantly and are remembered.',
     'settings.speedLabel': 'Move speed',
     'settings.speed.slow': 'Slow',
     'settings.speed.medium': 'Medium',
@@ -269,8 +271,8 @@ const MOVE_SPEED_OPTIONS = ['slow', 'medium', 'fast']
 const MOVE_INTERVAL_OPTIONS = [5, 15, 30, 60, 180, 300]
 const MOVE_RANGE_OPTIONS = [30, 50, 100]
 const DEFAULT_MOTION = { speed: 'slow', interval: 30, range: 30 }
-const SIZE_OPTIONS = ['small', 'medium', 'large']
-const SIZE_SCALES = { small: 0.5, medium: 1.0, large: 1.5 }
+const SIZE_OPTIONS = ['small', 'medium', 'large', 'xlarge']
+const SIZE_SCALES = { small: 0.5, medium: 1.0, large: 1.5, xlarge: 2.0 }
 const DEFAULT_SIZE = 'medium'
 
 function clamp(value, min = 0, max = 100) {
@@ -831,7 +833,7 @@ class PetController {
     this.onAction('config', { motion: nextMotion })
   }
 
-  /** Change the pet's display size: small 0.5x / medium 1.0x / large 1.5x. */
+  /** Change the pet's display size: small 0.5x / medium 1.0x / large 1.5x / xlarge 2.0x. */
   setSize(size) {
     const base = this.fresh(this.now())
     const current = sanitizeSize(base.size, DEFAULT_SIZE)

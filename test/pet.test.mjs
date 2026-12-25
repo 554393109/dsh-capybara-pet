@@ -356,16 +356,17 @@ test('legacy saved state without motion settings migrates to the defaults', () =
   assert.equal(loaded.size, 'medium', 'legacy saves without a size open at the original medium size')
 })
 
-test('pet size defaults to medium and only accepts small, medium and large', () => {
+test('pet size defaults to medium and only accepts small, medium, large and xlarge', () => {
   const { controller } = setup()
   assert.equal(controller.getSnapshot().size, 'medium')
   assert.equal(lib.DEFAULT_SIZE, 'medium')
-  assert.deepEqual(lib.SIZE_OPTIONS, ['small', 'medium', 'large'])
-  assert.deepEqual(lib.SIZE_SCALES, { small: 0.5, medium: 1.0, large: 1.5 })
+  assert.deepEqual(lib.SIZE_OPTIONS, ['small', 'medium', 'large', 'xlarge'])
+  assert.deepEqual(lib.SIZE_SCALES, { small: 0.5, medium: 1.0, large: 1.5, xlarge: 2.0 })
   assert.equal(lib.sanitizeSize('small'), 'small')
   assert.equal(lib.sanitizeSize('medium'), 'medium')
   assert.equal(lib.sanitizeSize('large'), 'large')
-  for (const invalid of [null, undefined, '', 'tiny', 'huge', 'Large', 2, 1.5, {}, []]) {
+  assert.equal(lib.sanitizeSize('xlarge'), 'xlarge')
+  for (const invalid of [null, undefined, '', 'tiny', 'huge', 'xl', 'extraLarge', 'Large', 2, 1.5, {}, []]) {
     assert.equal(lib.sanitizeSize(invalid), 'medium', `invalid size ${JSON.stringify(invalid)} falls back to medium`)
     assert.equal(lib.sanitizeSize(invalid, 'small'), 'small', 'explicit fallback is respected')
   }
@@ -373,6 +374,7 @@ test('pet size defaults to medium and only accepts small, medium and large', () 
   assert.equal(lib.sanitizeState({}, 1000).size, 'medium')
   assert.equal(lib.sanitizeState({ size: 'tiny' }, 1000).size, 'medium')
   assert.equal(lib.sanitizeState({ size: 'large' }, 1000).size, 'large')
+  assert.equal(lib.sanitizeState({ size: 'xlarge' }, 1000).size, 'xlarge')
   assert.equal(lib.createDefaultState(1000).size, 'medium')
 })
 
@@ -393,6 +395,10 @@ test('changing the size slider updates state, notifies the desktop, and persists
   controller.setSize({ size: 'small' })
   assert.equal(actions.length, 1)
   assert.equal(controller.getSnapshot().size, 'large')
+  controller.setSize('xlarge')
+  assert.equal(controller.getSnapshot().size, 'xlarge')
+  assert.deepEqual(actions.at(-1), ['config', { size: 'xlarge' }])
+  assert.equal(JSON.parse(storage.getItem(lib.STORAGE_KEY)).size, 'xlarge')
   controller.setSize('small')
   assert.equal(controller.getSnapshot().size, 'small')
   assert.deepEqual(actions.at(-1), ['config', { size: 'small' }])
@@ -406,31 +412,40 @@ test('changing the size slider updates state, notifies the desktop, and persists
   assert.equal(make().getSnapshot().size, 'medium')
 })
 
-test('the settings panel exposes a manual three-stop pet size slider', () => {
+test('the settings panel exposes a manual four-stop pet size slider', () => {
   const { controller } = setup()
   const { MainPage } = componentsFor(controller, zh, 'zh')
   let html = render(MainPage)
   assert.match(html, /data-capybara-pet="size-settings"/)
   assert.match(html, /id="capy-pet-size"[^>]*type="range"/)
-  assert.match(html, /id="capy-pet-size"[^>]*min="0"[^>]*max="2"[^>]*step="1"/)
+  assert.match(html, /id="capy-pet-size"[^>]*min="0"[^>]*max="3"[^>]*step="1"/)
   assert.match(html, /id="capy-pet-size"[^>]*value="1"/)
   assert.match(html, /id="capy-pet-size"[^>]*aria-label="宠物大小"[^>]*aria-valuetext="中 · 1×"/)
-  assert.match(html, /id="capy-pet-size"[^>]*style="--capy-slider-progress:50%"/)
-  for (const tick of ['小', '中', '大']) {
+  assert.match(html, /id="capy-pet-size"[^>]*style="--capy-slider-progress:33.33333333333333%"/)
+  for (const tick of ['小', '中', '大', '加大']) {
     assert.ok(html.includes(`>${tick}</button>`), `size tick ${tick} should be present`)
   }
-  assert.ok(html.includes('小 0.5×、中 1×、大 1.5×'))
+  assert.ok(html.includes('小 0.5×、中 1×、大 1.5×、加大 2×'))
   assert.match(html, /data-active="true"[^>]*aria-label="中"/)
   assert.doesNotMatch(html, /data-active="true"[^>]*aria-label="小"/)
   assert.doesNotMatch(html, /data-active="true"[^>]*aria-label="大"/)
+  assert.doesNotMatch(html, /data-active="true"[^>]*aria-label="加大"/)
   // Changing the size is independent of the roaming reset button.
   controller.setSize('large')
   html = render(MainPage)
   assert.match(html, /id="capy-pet-size"[^>]*value="2"/)
   assert.match(html, /id="capy-pet-size"[^>]*aria-valuetext="大 · 1.5×"/)
-  assert.match(html, /id="capy-pet-size"[^>]*style="--capy-slider-progress:100%"/)
+  assert.match(html, /id="capy-pet-size"[^>]*style="--capy-slider-progress:66.66666666666666%"/)
   assert.match(html, /data-active="true"[^>]*aria-label="大"/)
   assert.match(html, /class="capy-motion-reset" disabled=""/, 'roaming defaults stay untouched by the size setting')
+  controller.setSize('xlarge')
+  html = render(MainPage)
+  assert.match(html, /id="capy-pet-size"[^>]*value="3"/)
+  assert.match(html, /id="capy-pet-size"[^>]*aria-valuetext="加大 · 2×"/)
+  assert.match(html, /id="capy-pet-size"[^>]*style="--capy-slider-progress:100%"/)
+  assert.match(html, /data-active="true"[^>]*aria-label="加大"/)
+  assert.doesNotMatch(html, /data-active="true"[^>]*aria-label="大"/)
+  assert.match(html, /class="capy-motion-reset" disabled=""/, 'roaming defaults stay untouched by the larger size setting')
   controller.setSize('small')
   html = render(MainPage)
   assert.match(html, /id="capy-pet-size"[^>]*value="0"/)
@@ -450,6 +465,10 @@ test('the in-page fallback overlay scales with the chosen pet size', () => {
   html = render(Overlay)
   assert.match(html, /style="left:1018px;top:464px;width:228px;height:228px"/)
   assert.match(html, /style="--capy-size:228px"/)
+  controller.setSize('xlarge')
+  html = render(Overlay)
+  assert.match(html, /style="left:942px;top:388px;width:304px;height:304px"/)
+  assert.match(html, /style="--capy-size:304px"/)
   controller.setSize('small')
   html = render(Overlay)
   assert.match(html, /style="left:1170px;top:616px;width:76px;height:76px"/)
@@ -460,6 +479,8 @@ test('the in-page fallback overlay scales with the chosen pet size', () => {
   assert.deepEqual(lib.clampOverlayPosition({ x: -500, y: -500 }, { width: 1280, height: 800 }, 228), { x: 34, y: 108 })
   assert.deepEqual(lib.resolveOverlayPosition(null, { width: 1280, height: 800 }, 228), { x: 1018, y: 464 })
   assert.deepEqual(lib.resolveOverlayPosition(null, { width: 1280, height: 800 }, 76), { x: 1170, y: 616 })
+  assert.deepEqual(lib.resolveOverlayPosition({ x: 9000, y: 9000 }, { width: 1280, height: 800 }, 304), { x: 942, y: 478 })
+  assert.deepEqual(lib.resolveOverlayPosition(null, { width: 1280, height: 800 }, 304), { x: 942, y: 388 })
 })
 
 test('dragging gives live feedback, lands with a position, and resetting returns to default', () => {
@@ -676,12 +697,16 @@ test('roaming settings are localized in English', () => {
   const { controller } = setup()
   const { MainPage } = componentsFor(controller, en, 'en')
   const html = render(MainPage)
-  for (const label of ['Desktop roaming', 'Move speed', 'Move interval', 'Move range', 'Reset to defaults', 'Move speed', 'Pet size', 'Small', 'Medium', 'Large']) {
+  for (const label of ['Desktop roaming', 'Move speed', 'Move interval', 'Move range', 'Reset to defaults', 'Move speed', 'Pet size', 'Small', 'Medium', 'Large', 'Extra large']) {
     assert.ok(html.includes(label), `English settings should show ${label}`)
   }
   assert.match(html, /id="capy-pet-size"[^>]*aria-label="Pet size"[^>]*aria-valuetext="Medium · 1×"/)
-  assert.ok(html.includes('>Small</button>') && html.includes('>Medium</button>') && html.includes('>Large</button>'))
-  assert.ok(html.includes('Small 0.5×, Medium 1×, Large 1.5×'))
+  assert.ok(html.includes('>Small</button>') && html.includes('>Medium</button>') && html.includes('>Large</button>') && html.includes('>Extra large</button>'))
+  assert.ok(html.includes('Small 0.5×, Medium 1×, Large 1.5×, Extra large 2×'))
+  controller.setSize('xlarge')
+  const xlargeHtml = render(MainPage)
+  assert.match(xlargeHtml, /id="capy-pet-size"[^>]*aria-valuetext="Extra large · 2×"/)
+  assert.match(xlargeHtml, /data-active="true"[^>]*aria-label="Extra large"/)
   assert.match(html, /id="capy-move-speed"[^>]*aria-valuetext="Slow"/)
   assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="30 seconds"/)
   assert.match(html, /id="capy-move-range"[^>]*aria-valuetext="30% of screen"/)
@@ -906,7 +931,7 @@ test('apply pushes the saved size and roaming preferences to the desktop compani
   const storage = new MemoryStorage()
   storage.setItem(lib.STORAGE_KEY, JSON.stringify({
     version: 1, name: '布丁', enabled: true, fullness: 80, energy: 80, clean: 80, bond: 20,
-    position: null, motion: { speed: 'fast', interval: 60, range: 50 }, size: 'large', lastTick: now,
+    position: null, motion: { speed: 'fast', interval: 60, range: 50 }, size: 'xlarge', lastTick: now,
     logs: [{ kind: 'welcome', at: now }],
   }))
   const calls = []
@@ -951,7 +976,7 @@ test('apply pushes the saved size and roaming preferences to the desktop compani
     const configs = calls.filter(call => call.cmd === 'config')
     assert.equal(configs.length, 1, 'the saved preferences are pushed exactly once after connecting')
     assert.deepEqual(configs[0].motion, { speed: 'fast', interval: 60, range: 50 })
-    assert.equal(configs[0].size, 'large')
+    assert.equal(configs[0].size, 'xlarge')
     assert.equal(registered.length, 3)
     assert.equal(appended.length, 1)
   } finally {
