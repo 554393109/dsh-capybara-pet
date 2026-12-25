@@ -642,7 +642,7 @@ test('main page renders the full localized pet dashboard', () => {
   assert.match(html, /class="capy-visual capy-hero-pet"/)
   assert.match(html, /class="capy-art capy-art-svg"/)
   assert.match(html, /viewBox="0 0 240 240"/)
-  assert.match(html, /M120 110\.5V122\.5/, 'reference-based Y-shaped capybara muzzle is present')
+  assert.match(html, /M120 107V127\.5/, 'reference-based T-nose capybara philtrum is present')
   assert.match(html, /data-capybara-pet="panel"/)
   assert.match(html, /placeholder="柚子"/)
   assert.ok(html.indexOf('class="capy-actions"') < html.indexOf('class="capy-stats"'), 'primary actions come before stats in reading and tab order')
@@ -861,7 +861,7 @@ test('artwork and small icons render standalone without invalid attributes', () 
   const panelIcon = render(lib.createComponents(setup().controller, zh, 'zh', { subscribe: () => () => {}, getSnapshot: () => false }).PanelIcon, { size: 20 })
   assert.match(panelIcon, /^<span class="capy-panel-icon"/)
   assert.match(panelIcon, /viewBox="0 0 36 36"/)
-  assert.match(panelIcon, /M18 16\.5V18\.1/)
+  assert.match(panelIcon, /M18 16\.05V19\.125/)
 })
 
 test('apply wires dictionaries and all three official slots, then cleans up', () => {

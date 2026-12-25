@@ -1,6 +1,6 @@
 # 卡皮巴拉桌宠 · dsh-capybara-pet
 
-一只真正趴在桌面上的 Q 版卡皮巴拉：头顶小柚子、方圆大脑袋、眯眯眼和深色梯形大鼻子，造型参考 `参考/` 目录重绘。它住在独立的透明置顶小窗里，可以跑到 DSH 以外的任何应用上方，也会不定时自己溜达。
+一只真正趴在桌面上的 Q 版卡皮巴拉：头顶小柚子、方圆大脑袋、眯眯眼和深色梯形大鼻子，面部参考 `参考2/` 重绘为短横线小眼、纵向圆角口鼻色块与 T 形分叉鼻嘴。它住在独立的透明置顶小窗里，可以跑到 DSH 以外的任何应用上方，也会不定时自己溜达。
 
 > A cozy, local-only capybara desktop pet for DSH. Redrawn in Q-version style from the user's reference images, it lives in its own always-on-top transparent Windows window above any application, wanders around on its own, and keeps a native left-sidebar entry plus a little yuzu onsen dashboard.
 

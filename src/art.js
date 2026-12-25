@@ -1,5 +1,5 @@
 /*
- * Original Q-version capybara artwork based on the reference images in 参考/.
+ * Original Q-version capybara artwork based on the reference images in 参考/ and 参考2/.
  * assets/capybara.svg is embedded into client.js at build time and shared by
  * the main onsen stage and the in-page fallback companion.
  */
