@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const py = join(process.env.DSH_HOME || join(process.env.USERPROFILE || '', '.dsh'),
   'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'python.exe')
 const script = join(root, 'desktop', 'pet_window.py')
-const host = readFileSync(join(root, 'index.js'), 'utf8')
-const client = readFileSync(join(root, 'client.js'), 'utf8')
+// Normalize checkout line endings so source assertions behave the same on Windows and Unix.
+const readSource = path => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
+const host = readSource(join(root, 'index.js'))
+const client = readSource(join(root, 'client.js'))
+const hostModule = await import(pathToFileURL(join(root, 'index.js')).href)
 
 test('desktop companion script exists and is shipped in the bundle', () => {
   assert.ok(existsSync(script))
@@ -39,7 +43,7 @@ test('companion artwork renders every mode and clamps to the virtual desktop', (
 })
 
 test('desktop window is always-on-top, transparent, borderless, and walks on its own', () => {
-  const source = readFileSync(script, 'utf8')
+  const source = readSource(script)
   assert.match(source, /BASE_ART = Image\.open\(os\.path\.join\(ASSET_DIR, "capybara\.png"\)\)/,
     'desktop pet renders the exact same SVG-derived asset as the main panel')
   assert.match(source, /overrideredirect\(True\)/)
@@ -86,7 +90,7 @@ test('Host half owns the companion lifecycle and an authenticated control route'
 })
 
 test('desktop roaming preferences support speed, interval and range controls', () => {
-  const source = readFileSync(script, 'utf8')
+  const source = readSource(script)
   assert.match(source, /SPEED_PROFILES = \{/)
   assert.match(source, /MOVE_INTERVALS = \(5, 15, 30, 60, 180, 300\)/)
   assert.match(source, /MOVE_RANGES = \(30, 50, 100\)/)
@@ -101,7 +105,7 @@ test('desktop roaming preferences support speed, interval and range controls', (
 })
 
 test('desktop companion implements four display sizes with bottom-centre anchored resizing', () => {
-  const source = readFileSync(script, 'utf8')
+  const source = readSource(script)
   assert.match(source, /SIZE_OPTIONS = \("small", "medium", "large", "xlarge"\)/)
   assert.match(source, /SIZE_SCALES = \{"small": 0\.5, "medium": 1\.0, "large": 1\.5, "xlarge": 2\.0\}/)
   assert.match(source, /DEFAULT_SIZE = "medium"/)
@@ -122,4 +126,46 @@ test('Client half routes interactions to the desktop window and keeps an in-page
   assert.match(client, /action\.wander/)
   assert.match(client, /'action\.wander': '去溜达'/)
   assert.match(client, /'panel\.desktopHint':/)
+})
+
+test('Host seeds the companion launch with the last cached size and roaming preferences', () => {
+  const { mergeDesktopSettings, readDesktopSettings, writeDesktopSettings } = hostModule.__test
+  const dir = mkdtempSync(join(tmpdir(), 'capybara-pet-host-'))
+  const file = join(dir, 'nested', 'desktop-settings.json')
+  try {
+    assert.deepEqual(readDesktopSettings(file), {}, 'a missing cache leaves the companion on its defaults')
+    assert.equal(writeDesktopSettings({}, file), true, 'writing creates the cache directory')
+    assert.deepEqual(readDesktopSettings(file), {})
+
+    // A size-only config from the slider must not erase cached roaming preferences.
+    let settings = mergeDesktopSettings(readDesktopSettings(file), { cmd: 'config', size: 'xlarge' })
+    assert.deepEqual(settings, { size: 'xlarge' })
+    writeDesktopSettings(settings, file)
+    settings = mergeDesktopSettings(readDesktopSettings(file), { motion: { speed: 'fast', interval: 60, range: 50 } })
+    assert.deepEqual(settings, { size: 'xlarge', motion: { speed: 'fast', interval: 60, range: 50 } })
+    writeDesktopSettings(settings, file)
+    settings = mergeDesktopSettings(readDesktopSettings(file), { size: 'large' })
+    assert.deepEqual(settings, { size: 'large', motion: { speed: 'fast', interval: 60, range: 50 } }, 'changing size keeps the saved roaming preferences')
+    settings = mergeDesktopSettings(settings, { motion: { speed: 'medium' } })
+    assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 60, range: 50 } }, 'partial motion patches keep the other cached values')
+    settings = mergeDesktopSettings(settings, { size: 'giant', motion: { speed: 'turbo', interval: 7, range: -1 } })
+    assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 60, range: 50 } }, 'invalid values never poison the cache')
+    writeDesktopSettings(settings, file)
+    assert.deepEqual(readDesktopSettings(file), settings)
+
+    writeFileSync(file, '{ not json', 'utf8')
+    assert.deepEqual(readDesktopSettings(file), {}, 'a corrupted cache falls back to defaults')
+    writeFileSync(file, JSON.stringify({ size: 'tiny', motion: 'fast' }), 'utf8')
+    assert.deepEqual(readDesktopSettings(file), {}, 'unknown cached values are dropped')
+    writeFileSync(file, JSON.stringify({ size: 'small', motion: { speed: 'fast', interval: 7, range: 100 } }), 'utf8')
+    assert.deepEqual(readDesktopSettings(file), { size: 'small', motion: { speed: 'fast', interval: 30, range: 100 } })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+
+  assert.match(host, /let settings = readDesktopSettings\(\)/, 'Host loads the cache before launching')
+  assert.match(host, /const payload = JSON\.stringify\(\{ position: null, locale: 'zh', enabled: true, \.\.\.settings \}\)/,
+    'the launch payload already contains the last size for the first rendered frame')
+  assert.match(host, /if \(cmd === 'config' && !disposed\) \{/)
+  assert.match(host, /writeDesktopSettings\(settings\)/, 'config commands from the page refresh the cache')
 })

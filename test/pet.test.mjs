@@ -986,3 +986,114 @@ test('apply pushes the saved size and roaming preferences to the desktop compani
     globalThis.fetch = previous.fetch
   }
 })
+
+function applyCtx() {
+  const cleanups = []
+  const registered = []
+  return {
+    cleanups,
+    registered,
+    ctx: {
+      effect(fn) {
+        const dispose = fn()
+        if (typeof dispose === 'function') cleanups.push(dispose)
+        return dispose
+      },
+      locale: {
+        register: () => () => {},
+        bind: () => zh,
+        subscribe: () => () => {},
+        getSnapshot: () => ({ active: 'zh', revision: 1 }),
+      },
+      slots: {
+        inject: (name, callback) => callback(),
+        register: options => { registered.push(options); return () => {} },
+      },
+    },
+  }
+}
+
+function win32Document() {
+  return {
+    documentElement: { dataset: { platform: 'win32' } },
+    querySelectorAll: () => [],
+    createElement: () => ({ setAttribute() {}, remove() {}, textContent: '' }),
+    head: { appendChild() {} },
+  }
+}
+
+test('apply retries the desktop probe while the companion starts, then pushes the saved size once', async () => {
+  const now = Date.now()
+  const storage = new MemoryStorage()
+  storage.setItem(lib.STORAGE_KEY, JSON.stringify({
+    version: 1, name: '布丁', enabled: true, fullness: 80, energy: 80, clean: 80, bond: 20,
+    position: null, motion: { speed: 'fast', interval: 60, range: 50 }, size: 'large', lastTick: now,
+    logs: [{ kind: 'welcome', at: now }],
+  }))
+  const calls = []
+  let probes = 0
+  const previous = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch }
+  globalThis.window = { localStorage: storage }
+  globalThis.document = win32Document()
+  globalThis.fetch = async (route, init) => {
+    assert.equal(route, '/dsh-capybara-pet/control')
+    const body = JSON.parse(init.body)
+    calls.push(body)
+    if (body.cmd === 'ping') {
+      probes += 1
+      // The page is ready before the native window's socket is listening.
+      return { ok: true, json: async () => ({ ok: probes >= 3 }) }
+    }
+    return { ok: true, json: async () => ({ ok: true }) }
+  }
+  const { ctx, cleanups } = applyCtx()
+  try {
+    plugin.apply(ctx)
+    const deadline = Date.now() + 4000
+    while (!calls.some(call => call.cmd === 'config') && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    assert.equal(calls[0]?.cmd, 'ping')
+    assert.ok(calls.filter(call => call.cmd === 'ping').length >= 3, 'failed probes are retried until the companion answers')
+    const configs = calls.filter(call => call.cmd === 'config')
+    assert.equal(configs.length, 1, 'the saved preferences are delivered once the window is ready')
+    assert.deepEqual(configs[0].motion, { speed: 'fast', interval: 60, range: 50 })
+    assert.equal(configs[0].size, 'large')
+    const pingsAfterConnect = calls.filter(call => call.cmd === 'ping').length
+    await new Promise(resolve => setTimeout(resolve, 350))
+    assert.equal(calls.filter(call => call.cmd === 'config').length, 1, 'connecting does not duplicate the config push')
+    assert.equal(calls.filter(call => call.cmd === 'ping').length, pingsAfterConnect, 'polling stops once the companion is connected')
+  } finally {
+    for (const dispose of cleanups.reverse()) dispose()
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+  }
+})
+
+test('apply stops probing for the desktop companion when the plugin unmounts', async () => {
+  const calls = []
+  const previous = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch }
+  globalThis.window = { localStorage: new MemoryStorage() }
+  globalThis.document = win32Document()
+  globalThis.fetch = async (route, init) => {
+    assert.equal(route, '/dsh-capybara-pet/control')
+    calls.push(JSON.parse(init.body))
+    return { ok: true, json: async () => ({ ok: false }) }
+  }
+  const { ctx, cleanups } = applyCtx()
+  try {
+    plugin.apply(ctx)
+    await new Promise(resolve => setTimeout(resolve, 160))
+    assert.ok(calls.length >= 2, 'the first retry runs while the companion is still starting')
+    for (const dispose of cleanups.reverse()) dispose()
+    const settled = calls.length
+    await new Promise(resolve => setTimeout(resolve, 450))
+    assert.equal(calls.length, settled, 'no probes or config pushes remain after unmount')
+    assert.ok(calls.every(call => call.cmd === 'ping'), 'an unavailable companion is never sent config')
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+  }
+})

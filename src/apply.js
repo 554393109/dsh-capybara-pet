@@ -1,8 +1,13 @@
 /** Mount the client half: dictionaries, styles, shared pet store, and three slot entries. */
 const CONTROL_ROUTE = '/dsh-capybara-pet/control'
+// DSH starts the native companion asynchronously. A page that loads first must
+// keep probing until the window is listening, then push its saved preferences.
+const DESKTOP_RETRY_DELAYS_MS = [100, 250, 500, 1000, 1500, 2000]
+const DESKTOP_CONNECT_WINDOW_MS = 30000
 
 function createDesktopBridge(onStateChange) {
-  let available = typeof document !== 'undefined' && document.documentElement.dataset.platform === 'win32'
+  const supported = typeof document !== 'undefined' && document.documentElement.dataset.platform === 'win32'
+  let available = supported
   const send = async (payload) => {
     try {
       const response = await fetch(CONTROL_ROUTE, {
@@ -30,6 +35,7 @@ function createDesktopBridge(onStateChange) {
     send,
     probe: () => send({ cmd: 'ping' }),
     getSnapshot: () => available,
+    supported,
   }
 }
 
@@ -85,14 +91,29 @@ function apply(ctx) {
   ctx.effect(() => {
     const removeStyles = installStyles()
     const disposers = []
-    controller.start()
-    desktop.probe().then(result => {
-      // Push saved appearance and roaming preferences to the desktop companion as soon as it answers.
+    let disposed = false
+    let retryTimer = null
+    const connectStartedAt = Date.now()
+    const connectDesktop = async (attempt = 0) => {
+      if (disposed || !desktop.supported) return
+      const result = await desktop.probe()
+      if (disposed) return
       if (result?.ok) {
+        // Push saved appearance and roaming preferences to the desktop companion as soon as it answers.
         const snapshot = controller.getSnapshot()
-        desktop.send({ cmd: 'config', motion: snapshot.motion, size: snapshot.size })
+        const applied = await desktop.send({ cmd: 'config', motion: snapshot.motion, size: snapshot.size })
+        if (disposed || applied?.ok) return
       }
-    })
+      // The companion may still be starting (or the config may have hit a busy window): try again shortly.
+      if (Date.now() - connectStartedAt >= DESKTOP_CONNECT_WINDOW_MS) return
+      const delay = DESKTOP_RETRY_DELAYS_MS[Math.min(attempt, DESKTOP_RETRY_DELAYS_MS.length - 1)]
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        connectDesktop(attempt + 1).catch(() => {})
+      }, delay)
+    }
+    controller.start()
+    connectDesktop().catch(() => {})
     const localeUnsubscribe = ctx.locale.subscribe(() => {
       desktop.send({ cmd: 'state', locale: ctx.locale.getSnapshot().active })
     })
@@ -113,6 +134,8 @@ function apply(ctx) {
         Overlay,
       )))
     } catch (error) {
+      disposed = true
+      if (retryTimer !== null) clearTimeout(retryTimer)
       for (const dispose of disposers.reverse()) {
         try { dispose() } catch {}
       }
@@ -121,6 +144,8 @@ function apply(ctx) {
       throw error
     }
     return () => {
+      disposed = true
+      if (retryTimer !== null) clearTimeout(retryTimer)
       for (const dispose of disposers.reverse()) {
         try { dispose() } catch {}
       }

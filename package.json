@@ -1,6 +1,6 @@
 {
   "name": "dsh-capybara-pet",
-  "version": "26.12.25",
+  "version": "26.12.26",
   "private": false,
   "description": "A cozy capybara desktop pet for DeepSeek Harness, with a sidebar entry, an interactive floating companion, and a little yuzu onsen.",
   "type": "module",

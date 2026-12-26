@@ -7,7 +7,7 @@
  * plugin's lifecycle. There are no model requests, external calls, or tools.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
@@ -25,6 +25,66 @@ const WINDOW_SCRIPT = join(PACKAGE_DIR, 'desktop', 'pet_window.py')
 const START_TIMEOUT_MS = 12000
 const HEARTBEAT_MS = 30000
 const ROUTE = '/dsh-capybara-pet/control'
+// The browser owns the pet state in localStorage. At DSH startup the page may
+// not be connected yet, so the Host remembers the last appearance/roaming
+// settings pushed by the page and seeds the companion with them immediately.
+const SETTINGS_FILE = join(DSH_HOME, 'capybara-pet', 'desktop-settings.json')
+const SIZE_OPTIONS = ['small', 'medium', 'large', 'xlarge']
+const MOVE_SPEED_OPTIONS = ['slow', 'medium', 'fast']
+const MOVE_INTERVAL_OPTIONS = [5, 15, 30, 60, 180, 300]
+const MOVE_RANGE_OPTIONS = [30, 50, 100]
+const DEFAULT_MOTION = { speed: 'slow', interval: 30, range: 30 }
+
+function sanitizeMotion(value, fallback = DEFAULT_MOTION) {
+  const out = { ...fallback }
+  if (value === null || typeof value !== 'object') return out
+  if (MOVE_SPEED_OPTIONS.includes(value.speed)) out.speed = value.speed
+  if (MOVE_INTERVAL_OPTIONS.includes(value.interval)) out.interval = value.interval
+  if (MOVE_RANGE_OPTIONS.includes(value.range)) out.range = value.range
+  return out
+}
+
+function normalizeDesktopSettings(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const settings = {}
+  if (SIZE_OPTIONS.includes(raw.size)) settings.size = raw.size
+  if (raw.motion !== null && typeof raw.motion === 'object' && !Array.isArray(raw.motion)) {
+    settings.motion = sanitizeMotion(raw.motion)
+  }
+  return settings
+}
+
+/** Merge a partial `config` command into the cached settings, mirroring pet_window.py's fallbacks. */
+function mergeDesktopSettings(current, patch) {
+  const base = normalizeDesktopSettings(current)
+  const next = { ...base }
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return next
+  if (SIZE_OPTIONS.includes(patch.size)) next.size = patch.size
+  if (patch.motion !== null && typeof patch.motion === 'object' && !Array.isArray(patch.motion)) {
+    next.motion = sanitizeMotion(patch.motion, base.motion ?? DEFAULT_MOTION)
+  }
+  return next
+}
+
+function readDesktopSettings(file = SETTINGS_FILE) {
+  try {
+    return normalizeDesktopSettings(JSON.parse(readFileSync(file, 'utf8')))
+  } catch {
+    // Missing, unreadable, or corrupted cache: the companion falls back to its defaults.
+    return {}
+  }
+}
+
+function writeDesktopSettings(settings, file = SETTINGS_FILE) {
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
+    return true
+  } catch {
+    // A read-only home must never prevent the pet from working; the cache is best-effort.
+    return false
+  }
+}
 
 function resolvePython() {
   for (const candidate of PYTHON_CANDIDATES) {
@@ -89,11 +149,13 @@ export function apply(ctx) {
   let port = 0
   let disposed = false
   let heartbeat = undefined
+  let settings = readDesktopSettings()
 
   const launch = async () => {
     if (disposed || child !== undefined) return
     port = await pickPort()
-    const payload = JSON.stringify({ position: null, locale: 'zh', enabled: true })
+    // Seed the very first frame with the last known size and roaming preferences.
+    const payload = JSON.stringify({ position: null, locale: 'zh', enabled: true, ...settings })
     child = spawn(python, [WINDOW_SCRIPT, String(port), payload], {
       cwd: PACKAGE_DIR,
       windowsHide: true,
@@ -164,6 +226,13 @@ export function apply(ctx) {
         try {
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
           const cmd = typeof body?.cmd === 'string' ? body.cmd : ''
+          if (cmd === 'config' && !disposed) {
+            const next = mergeDesktopSettings(settings, body)
+            if (JSON.stringify(next) !== JSON.stringify(settings)) {
+              settings = next
+              writeDesktopSettings(settings)
+            }
+          }
           if (!allowed.has(cmd) || disposed || child === undefined || port === 0) {
             json(200, { ok: false })
             return
@@ -175,4 +244,9 @@ export function apply(ctx) {
       })
     },
   }), 'capybara-pet: control route')
+}
+
+export const __test = {
+  SETTINGS_FILE, DEFAULT_MOTION, sanitizeMotion, normalizeDesktopSettings,
+  mergeDesktopSettings, readDesktopSettings, writeDesktopSettings,
 }
