@@ -7,9 +7,24 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
+// DSH 0.4 provides React as a browser module instead of a profile package, so the
+// tests use the matching development-only copies installed in this project.
+const projectRequire = createRequire(import.meta.url)
 const profileRequire = createRequire(join(process.env.DSH_PROFILE_DIR || join(root, 'package.json'), 'package.json'))
-const React = profileRequire('react')
-const ReactDOMServer = profileRequire('react-dom/server')
+function requireTestModule(name) {
+  try {
+    return projectRequire(name)
+  } catch (error) {
+    if (error?.code !== 'MODULE_NOT_FOUND') throw error
+    try {
+      return profileRequire(name)
+    } catch {
+      throw new Error(`Missing test dependency "${name}". Run "npm install" in ${root} first.`, { cause: error })
+    }
+  }
+}
+const React = requireTestModule('react')
+const ReactDOMServer = requireTestModule('react-dom/server')
 
 let captured
 globalThis.window = { __ModuleLoader__: { load(definition) { captured = definition } } }

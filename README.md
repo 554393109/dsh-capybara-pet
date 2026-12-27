@@ -22,7 +22,7 @@
 
 ## 安装状态
 
-本插件已以本地目录链接方式安装到当前 `desktop` 配置，并在正在运行的 DSH `0.3.0-rc.5` 中激活：
+本插件已以本地目录链接方式安装到当前 `desktop` 配置，并在正在运行的 DSH `0.4.0-rc.1` 中激活：
 
 | 插槽 / 路由 | 注册 id / 路径 | 作用 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@
 | `shell.overlay` | `capybara-pet.overlay` | 非 Desktop 环境的页面内回退桌宠；Desktop 下返回空 |
 | Host `webServer` | `/dsh-capybara-pet/control` | 受认证保护的本机控制路由，转发互动到桌面小窗 |
 
-若在别的 DSH 配置中安装，在 **插件** 页面选择 **添加插件 → 本地目录**，指向本目录即可。需要 DSH `^0.3.0-rc.5`。
+若在别的 DSH 配置中安装，在 **插件** 页面选择 **添加插件 → 本地目录**，指向本目录即可。需要 DSH `^0.4.0-rc.1`。
 
 ## 怎么玩
 
@@ -52,7 +52,7 @@
 
 ## 开发
 
-运行时不需要安装依赖或执行构建。`client.js` 是由 `src/` 中的可读源码片段拼成的单文件浏览器模块，`scripts/build.mjs` 只做拼接，不引入打包器；桌面小窗使用 DSH 内置 Python 3.12、Tkinter 与 Pillow。
+运行时不需要安装依赖或执行构建。`client.js` 是由 `src/` 中的可读源码片段拼成的单文件浏览器模块，`scripts/build.mjs` 只做拼接，不引入打包器；桌面小窗使用 DSH 内置 Python 3.12、Tkinter 与 Pillow。开发测试需要先在项目目录执行一次 `npm install`：DSH 0.4 起 React 作为浏览器模块内置在客户端，不再随 profile 提供，单元测试改用项目内的开发期 `react` / `react-dom` 副本来渲染组件，它们不会进入安装包。
 
 ```text
 assets/capybara.svg    卡皮巴拉主形象（唯一形象来源）
@@ -73,6 +73,8 @@ test/desktop.test.mjs  桌面小窗动画、边界与 Host/Client 联调测试
 ```
 
 ```powershell
+npm install
+npm run check
 node scripts/build.mjs
 node --check client.js
 node --check index.js
