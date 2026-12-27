@@ -31,7 +31,7 @@
 | `shell.overlay` | `capybara-pet.overlay` | 非 Desktop 环境的页面内回退桌宠；Desktop 下返回空 |
 | Host `webServer` | `/dsh-capybara-pet/control` | 受认证保护的本机控制路由，转发互动到桌面小窗 |
 
-若在别的 DSH 配置中安装，在 **插件** 页面选择 **添加插件 → 本地目录**，指向本目录即可。需要 DSH `^0.4.0-rc.1`。
+若在别的 DSH 配置中安装，在 **插件** 页面选择 **添加插件 → 本地目录**，指向本目录即可。需要 DSH `>=0.4.0-rc.1 <2.0.0-0`。
 
 ## 怎么玩
 
