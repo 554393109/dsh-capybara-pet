@@ -4,6 +4,8 @@
 
 > A cozy, local-only capybara desktop pet for DSH. Redrawn in Q-version style from the user's reference images, it lives in its own always-on-top transparent Windows window above any application, wanders around on its own, and keeps a native left-sidebar entry plus a little yuzu onsen dashboard.
 
+![dsh-capybara-pet](docs/screenshots/onsen.png)
+
 ## 功能
 
 - **左侧栏入口**：通过 DSH 官方 `sidebar.panellist` 插槽注册「卡皮巴拉」图标入口，展开与收起侧栏时都能看到；点击后打开专属主面板「卡皮巴拉的小汤屋」。
