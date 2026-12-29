@@ -317,14 +317,35 @@ test('roaming preferences default to slow / 30s / 30% and only accept supported 
   assert.deepEqual(controller.getSnapshot().motion, { speed: 'slow', interval: 30, range: 30 })
   assert.deepEqual(lib.DEFAULT_MOTION, { speed: 'slow', interval: 30, range: 30 })
   assert.deepEqual(lib.MOVE_SPEED_OPTIONS, ['slow', 'medium', 'fast'])
-  assert.deepEqual(lib.MOVE_INTERVAL_OPTIONS, [5, 15, 30, 60, 180, 300])
+  assert.deepEqual(lib.MOVE_INTERVAL_OPTIONS, [1, 3, 5, 15, 30, 60, 180, 300])
   assert.deepEqual(lib.MOVE_RANGE_OPTIONS, [30, 50, 100])
   // Odd or unknown persisted values fall back field by field.
   assert.deepEqual(lib.sanitizeMotion(null), lib.DEFAULT_MOTION)
   assert.deepEqual(lib.sanitizeMotion({ speed: 'turbo', interval: 60, range: 10 }), { speed: 'slow', interval: 60, range: 30 })
   assert.deepEqual(lib.sanitizeMotion({ speed: 'fast', interval: '60', range: 100 }), { speed: 'fast', interval: 30, range: 100 })
+  // The new short stops are valid; values that are not listed still fall back.
+  assert.deepEqual(lib.sanitizeMotion({ interval: 1 }), { speed: 'slow', interval: 1, range: 30 })
+  assert.deepEqual(lib.sanitizeMotion({ interval: 3 }), { speed: 'slow', interval: 3, range: 30 })
+  assert.deepEqual(lib.sanitizeMotion({ interval: 2 }), lib.DEFAULT_MOTION)
   const state = lib.sanitizeState({ motion: { speed: 'medium', interval: 180, range: 50 } }, 1000)
   assert.deepEqual(state.motion, { speed: 'medium', interval: 180, range: 50 })
+})
+
+test('one- and three-second roaming intervals update state, notify the desktop, and persist', () => {
+  const { controller, storage, clock, make } = setup()
+  const actions = []
+  controller.onAction = (cmd, payload) => actions.push([cmd, payload])
+  controller.setMotion({ interval: 1 })
+  assert.deepEqual(controller.getSnapshot().motion, { speed: 'slow', interval: 1, range: 30 })
+  assert.deepEqual(actions.at(-1), ['config', { motion: { speed: 'slow', interval: 1, range: 30 } }])
+  assert.equal(JSON.parse(storage.getItem(lib.STORAGE_KEY)).motion.interval, 1)
+  controller.setMotion({ interval: 3 })
+  assert.deepEqual(controller.getSnapshot().motion, { speed: 'slow', interval: 3, range: 30 })
+  assert.deepEqual(actions.at(-1), ['config', { motion: { speed: 'slow', interval: 3, range: 30 } }])
+  assert.equal(actions.length, 2)
+  controller.dispose()
+  clock.advance(5000)
+  assert.deepEqual(make().getSnapshot().motion, { speed: 'slow', interval: 3, range: 30 })
 })
 
 test('changing roaming sliders updates state, notifies the desktop, and persists across reload', () => {
@@ -682,10 +703,10 @@ test('settings panel offers sliders for move speed, interval and range', () => {
   assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="30 秒"/)
   assert.match(html, /id="capy-move-range"[^>]*aria-valuetext="屏幕的 30%"/)
   assert.match(html, /id="capy-move-speed"[^>]*value="0"/)
-  assert.match(html, /id="capy-move-interval"[^>]*value="2"/)
+  assert.match(html, /id="capy-move-interval"[^>]*value="4"/)
   assert.match(html, /id="capy-move-range"[^>]*value="0"/)
   // Every discrete stop is labelled.
-  for (const tick of ['慢', '中', '快', '5秒', '15秒', '30秒', '60秒', '180秒', '300秒', '30%', '50%', '100%']) {
+  for (const tick of ['慢', '中', '快', '1秒', '3秒', '5秒', '15秒', '30秒', '60秒', '180秒', '300秒', '30%', '50%', '100%']) {
     assert.ok(html.includes(`>${tick}</button>`), `slider tick ${tick} should be present`)
   }
   assert.match(html, /class="capy-motion-reset" disabled=""/, 'reset is disabled while already on defaults')
@@ -694,13 +715,23 @@ test('settings panel offers sliders for move speed, interval and range', () => {
   assert.match(html, /data-active="true"[^>]*aria-label="30秒"/)
   assert.match(html, /data-active="true"[^>]*aria-label="30%"/)
 
+  // The new short stops are selectable and map to their own slider positions.
+  controller.setMotion({ interval: 1 })
+  html = render(MainPage)
+  assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="1 秒"[^>]*value="0"/)
+  assert.match(html, /data-active="true"[^>]*aria-label="1秒"/)
+  controller.setMotion({ interval: 3 })
+  html = render(MainPage)
+  assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="3 秒"[^>]*value="1"/)
+  assert.match(html, /data-active="true"[^>]*aria-label="3秒"/)
+
   controller.setMotion({ speed: 'fast', interval: 180, range: 100 })
   html = render(MainPage)
   assert.match(html, /id="capy-move-speed"[^>]*aria-valuetext="快"[^>]*value="2"/)
-  assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="180 秒"[^>]*value="4"/)
+  assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="180 秒"[^>]*value="6"/)
   assert.match(html, /id="capy-move-range"[^>]*aria-valuetext="屏幕的 100%"[^>]*value="2"/)
   assert.match(html, /id="capy-move-speed"[^>]*style="--capy-slider-progress:100%"/)
-  assert.match(html, /id="capy-move-interval"[^>]*style="--capy-slider-progress:80%"/)
+  assert.match(html, /id="capy-move-interval"[^>]*style="--capy-slider-progress:85\.71428571428571%"/)
   assert.doesNotMatch(html, /class="capy-motion-reset" disabled=""/)
   assert.match(html, /data-active="true"[^>]*aria-label="快"/)
   assert.match(html, /data-active="true"[^>]*aria-label="180秒"/)
@@ -725,6 +756,7 @@ test('roaming settings are localized in English', () => {
   assert.match(html, /id="capy-move-speed"[^>]*aria-valuetext="Slow"/)
   assert.match(html, /id="capy-move-interval"[^>]*aria-valuetext="30 seconds"/)
   assert.match(html, /id="capy-move-range"[^>]*aria-valuetext="30% of screen"/)
+  assert.ok(html.includes('>1s</button>') && html.includes('>3s</button>'))
   assert.ok(html.includes('>180s</button>'))
   assert.ok(html.includes('>100%</button>'))
   assert.doesNotMatch(html, /桌面漫游|移动速度/)

@@ -34,7 +34,7 @@ const BUBBLE_DURATIONS = {
 }
 const LOG_KINDS = new Set(['welcome', 'pet', 'feed', 'bath', 'nap', 'wake'])
 const MOVE_SPEED_OPTIONS = ['slow', 'medium', 'fast']
-const MOVE_INTERVAL_OPTIONS = [5, 15, 30, 60, 180, 300]
+const MOVE_INTERVAL_OPTIONS = [1, 3, 5, 15, 30, 60, 180, 300]
 const MOVE_RANGE_OPTIONS = [30, 50, 100]
 const DEFAULT_MOTION = { speed: 'slow', interval: 30, range: 30 }
 const SIZE_OPTIONS = ['small', 'medium', 'large', 'xlarge']

@@ -92,7 +92,7 @@ test('Host half owns the companion lifecycle and an authenticated control route'
 test('desktop roaming preferences support speed, interval and range controls', () => {
   const source = readSource(script)
   assert.match(source, /SPEED_PROFILES = \{/)
-  assert.match(source, /MOVE_INTERVALS = \(5, 15, 30, 60, 180, 300\)/)
+  assert.match(source, /MOVE_INTERVALS = \(1, 3, 5, 15, 30, 60, 180, 300\)/)
   assert.match(source, /MOVE_RANGES = \(30, 50, 100\)/)
   assert.match(source, /def sanitize_motion/)
   assert.match(source, /def roam_region/)
@@ -148,8 +148,12 @@ test('Host seeds the companion launch with the last cached size and roaming pref
     assert.deepEqual(settings, { size: 'large', motion: { speed: 'fast', interval: 60, range: 50 } }, 'changing size keeps the saved roaming preferences')
     settings = mergeDesktopSettings(settings, { motion: { speed: 'medium' } })
     assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 60, range: 50 } }, 'partial motion patches keep the other cached values')
+    settings = mergeDesktopSettings(settings, { motion: { interval: 1 } })
+    assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 1, range: 50 } }, 'a one-second patch keeps the other cached values')
+    settings = mergeDesktopSettings(settings, { motion: { interval: 3 } })
+    assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 3, range: 50 } }, 'a three-second patch keeps the other cached values')
     settings = mergeDesktopSettings(settings, { size: 'giant', motion: { speed: 'turbo', interval: 7, range: -1 } })
-    assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 60, range: 50 } }, 'invalid values never poison the cache')
+    assert.deepEqual(settings, { size: 'large', motion: { speed: 'medium', interval: 3, range: 50 } }, 'invalid values never poison the cache')
     writeDesktopSettings(settings, file)
     assert.deepEqual(readDesktopSettings(file), settings)
 
@@ -159,6 +163,10 @@ test('Host seeds the companion launch with the last cached size and roaming pref
     assert.deepEqual(readDesktopSettings(file), {}, 'unknown cached values are dropped')
     writeFileSync(file, JSON.stringify({ size: 'small', motion: { speed: 'fast', interval: 7, range: 100 } }), 'utf8')
     assert.deepEqual(readDesktopSettings(file), { size: 'small', motion: { speed: 'fast', interval: 30, range: 100 } })
+    for (const interval of [1, 3]) {
+      writeFileSync(file, JSON.stringify({ motion: { interval } }), 'utf8')
+      assert.deepEqual(readDesktopSettings(file), { motion: { speed: 'slow', interval, range: 30 } }, `cached ${interval}s interval survives a restart`)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

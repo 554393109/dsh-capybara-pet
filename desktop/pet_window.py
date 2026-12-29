@@ -146,7 +146,7 @@ SPEED_PROFILES = {
     "medium": {"px_per_sec": 48.0, "bob_rate": 0.45},
     "fast": {"px_per_sec": 110.0, "bob_rate": 0.85},
 }
-MOVE_INTERVALS = (5, 15, 30, 60, 180, 300)
+MOVE_INTERVALS = (1, 3, 5, 15, 30, 60, 180, 300)
 MOVE_RANGES = (30, 50, 100)
 DEFAULT_MOTION = {"speed": "slow", "interval": 30, "range": 30}
 MIN_HOP = 36.0
@@ -1066,6 +1066,10 @@ def main():
         assert sanitize_motion({"speed": "fast", "interval": 60, "range": 50}) == {"speed": "fast", "interval": 60, "range": 50}
         # Invalid values keep the previous setting rather than breaking the window.
         assert sanitize_motion({"speed": "turbo", "interval": 7, "range": -1}, {"speed": "medium", "interval": 15, "range": 50}) == {"speed": "medium", "interval": 15, "range": 50}
+        # Short one- and three-second intervals are first-class stops; 2 and 7 are not options.
+        assert sanitize_motion({"interval": 1}) == {"speed": "slow", "interval": 1, "range": 30}
+        assert sanitize_motion({"interval": 3}) == {"speed": "slow", "interval": 3, "range": 30}
+        assert sanitize_motion({"interval": 2}) == DEFAULT_MOTION
         for interval in MOVE_INTERVALS:
             assert sanitize_motion({"interval": interval})["interval"] == interval
         for percent in MOVE_RANGES:
